@@ -1,9 +1,8 @@
 import streamlit as st
 import barcode
 from barcode.writer import ImageWriter
-from fpdf import FPDF
-import os
 from io import BytesIO
+from modules.label_pdf import LABEL_SIZES, build_label_pdf
 
 def build_bin_list(storage_type, aisle_prefix, aisle_from, aisle_to,
                    stack_from, stack_to, use_level, level_from, level_to):
@@ -107,13 +106,7 @@ def render_barcode_page(lang):
     with col_size:
         page_size = st.selectbox(
             t["size"],
-            options=[
-                "100 x 150 mm",
-                "100 x 50 mm",
-                "75 x 50 mm",
-                "50 x 25 mm",
-                "25 x 15 mm",
-            ],
+            options=list(LABEL_SIZES),
             index=1,
         )
     with col_type:
@@ -205,53 +198,11 @@ def render_barcode_page(lang):
 
         with st.spinner('Processing barcodes...'):
             try:
-                label_sizes = {
-                    "100 x 150 mm": (100, 150),
-                    "100 x 50 mm": (100, 50),
-                    "75 x 50 mm": (75, 50),
-                    "50 x 25 mm": (50, 25),
-                    "25 x 15 mm": (25, 15),
-                }
-                label_width, label_height = label_sizes[page_size]
-                pdf = FPDF(orientation='P', format=(label_width, label_height))
-                
-                img_width = max(label_width - 10, 10)
-                
-                Code128 = barcode.get_barcode_class('code128')
-                temp_files = []
-
                 progress_bar = st.progress(0)
-                total_bins = len(bin_list)
-                label_font_size = 8 if label_width <= 25 else (10 if label_width <= 50 else 16)
-
-                for index, bin_code in enumerate(bin_list):
-                    generated_barcode = Code128(bin_code, writer=ImageWriter())
-                    temp_img_path = f"temp_{index}"
-                    generated_barcode.save(temp_img_path)
-                    temp_files.append(f"{temp_img_path}.png")
-                    
-                    pdf.add_page()
-                    pdf.set_font("Arial", 'B', size=label_font_size)
-                    
-                    center_x = (pdf.w - img_width) / 2
-                    
-                    pdf.cell(pdf.w - 20, 10, txt="Storage Bin", ln=True, align='L')
-                    pdf.ln(5)
-                    pdf.image(f"{temp_img_path}.png", x=center_x, y=pdf.get_y(), w=img_width)
-                    
-                    progress_bar.progress((index + 1) / total_bins)
-
+                pdf_bytes = build_label_pdf(bin_list, page_size, progress_bar.progress)
                 pdf_filename = f"Mass_Labels_{storage_type}_{page_size}.pdf"
-                pdf.output(pdf_filename)
-                
-                with open(pdf_filename, "rb") as pdf_file:
-                    pdf_bytes = pdf_file.read()
-                
-                for tmp_file in temp_files:
-                    os.remove(tmp_file)
-                os.remove(pdf_filename)
 
-                st.success(f"{t['success']} **{total_bins}** bins!")
+                st.success(f"{t['success']} **{len(bin_list)}** bins!")
                 st.download_button(
                     label=t["download"].format(size=page_size),
                     data=pdf_bytes,
