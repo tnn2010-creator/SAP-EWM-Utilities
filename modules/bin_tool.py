@@ -1,0 +1,94 @@
+import streamlit as st
+import pandas as pd
+
+def render_bin_page(lang):
+    # --- Từ điển Đa ngôn ngữ ---
+    translations = {
+        "Tiếng Việt": {
+            "title": "Trình Tạo Hàng Loạt Storage Bin", "desc": "Sinh ra danh sách Bin dựa trên quy tắc tự động tăng, xuất ra file CSV để upload vào SAP EWM.",
+            "st_type": "Storage Type", "st_sec": "Storage Section", "bin_type": "Bin Type",
+            "aisle_pre": "Tiền tố Dãy", "aisle_start": "Dãy bắt đầu", "aisle_end": "Dãy kết thúc",
+            "stack_cnt": "Số lượng Cột mỗi dãy", "level_cnt": "Số lượng Tầng mỗi cột",
+            "btn": "Tạo Danh Sách Bin", "success": "Đã tạo thành công", "download": "⬇️ Tải file CSV (Upload SAP EWM)"
+        },
+        "English": {
+            "title": "Mass Storage Bin Creation", "desc": "Generate a list of Bins based on auto-increment rules, export as CSV for SAP EWM upload.",
+            "st_type": "Storage Type", "st_sec": "Storage Section", "bin_type": "Bin Type",
+            "aisle_pre": "Aisle Prefix", "aisle_start": "Start Aisle", "aisle_end": "End Aisle",
+            "stack_cnt": "Stacks per Aisle", "level_cnt": "Levels per Stack",
+            "btn": "Generate Bins", "success": "Successfully created", "download": "⬇️ Download CSV (SAP EWM Upload)"
+        },
+        "Deutsch": {
+            "title": "Massen-Lagerplatz-Erstellung", "desc": "Generieren Sie eine Liste von Plätzen, Export als CSV für den SAP EWM Upload.",
+            "st_type": "Lagertyp", "st_sec": "Lagerbereich", "bin_type": "Platztyp",
+            "aisle_pre": "Gang-Präfix", "aisle_start": "Startgang", "aisle_end": "Endgang",
+            "stack_cnt": "Regale pro Gang", "level_cnt": "Ebenen pro Regal",
+            "btn": "Plätze generieren", "success": "Erfolgreich erstellt:", "download": "⬇️ CSV herunterladen (SAP EWM)"
+        },
+        "Français": {
+            "title": "Création de Bacs en Masse", "desc": "Générez une liste de bacs, exportez au format CSV pour le chargement SAP EWM.",
+            "st_type": "Type de stockage", "st_sec": "Section de stockage", "bin_type": "Type de bac",
+            "aisle_pre": "Préfixe d'allée", "aisle_start": "Allée de début", "aisle_end": "Allée de fin",
+            "stack_cnt": "Piles par allée", "level_cnt": "Niveaux par pile",
+            "btn": "Générer les bacs", "success": "Créé avec succès :", "download": "⬇️ Télécharger CSV (SAP EWM)"
+        },
+        "Español": {
+            "title": "Creación Masiva de Ubicaciones", "desc": "Genere una lista de ubicaciones, exporte a CSV para carga en SAP EWM.",
+            "st_type": "Tipo de almacén", "st_sec": "Sección de alm.", "bin_type": "Tipo de ubic.",
+            "aisle_pre": "Prefijo Pasillo", "aisle_start": "Pasillo Inicial", "aisle_end": "Pasillo Final",
+            "stack_cnt": "Pilas por Pasillo", "level_cnt": "Niveles por Pila",
+            "btn": "Generar Ubicaciones", "success": "Creado con éxito :", "download": "⬇️ Descargar CSV (Carga SAP EWM)"
+        },
+        "日本語": {
+            "title": "一括棚番作成", "desc": "自動インクリメントルールに基づいて棚番リストを生成し、SAP EWMアップロード用のCSVとしてエクスポートします。",
+            "st_type": "保管タイプ", "st_sec": "保管域セクション", "bin_type": "棚番タイプ",
+            "aisle_pre": "通路プレフィックス", "aisle_start": "開始通路", "aisle_end": "終了通路",
+            "stack_cnt": "通路あたりのスタック数", "level_cnt": "スタックあたりのレベル数",
+            "btn": "棚番を生成", "success": "正常に作成されました:", "download": "⬇️ CSVをダウンロード (SAP EWM アップロード)"
+        }
+    }
+
+    t = translations[lang]
+
+    st.header(f"🗄️ {t['title']}")
+    st.write(t["desc"])
+
+    col1, col2, col3 = st.columns(3)
+    
+    with col1:
+        storage_type = st.text_input(t["st_type"], value="Y011", key="bin_st")
+        storage_section = st.text_input(t["st_sec"], value="FAST", key="bin_sec")
+        bin_type = st.text_input(t["bin_type"], value="E1", key="bin_type")
+        
+    with col2:
+        # Đã thêm key bắt đầu bằng chữ 'bin_' để phân biệt với tab Barcode
+        aisle_prefix = st.text_input(t["aisle_pre"], value="A", key="bin_aisle_pre")
+        aisle_start = st.number_input(t["aisle_start"], min_value=1, value=1, key="bin_aisle_start")
+        aisle_end = st.number_input(t["aisle_end"], min_value=1, value=3, key="bin_aisle_end")
+
+    with col3:
+        # Đã thêm key
+        stack_count = st.number_input(t["stack_cnt"], min_value=1, value=10, key="bin_stack_cnt")
+        level_count = st.number_input(t["level_cnt"], min_value=1, value=5, key="bin_level_cnt")
+
+    if st.button(t["btn"], type="primary", key="btn_generate_bins"):
+        bin_data = []
+        for a in range(aisle_start, aisle_end + 1):
+            aisle_str = f"{aisle_prefix}{a:02d}"
+            for s in range(1, stack_count + 1):
+                stack_str = f"{s:02d}"
+                for l in range(1, level_count + 1):
+                    level_str = f"{l:02d}"
+                    bin_name = f"{aisle_str}-{stack_str}-{level_str}"
+                    bin_data.append({
+                        "Storage Bin": bin_name, "Storage Type": storage_type,
+                        "Storage Section": storage_section, "Bin Type": bin_type,
+                        "Max. Weight": "", "Aisle": aisle_str, "Stack": stack_str, "Level": level_str
+                    })
+        
+        df = pd.DataFrame(bin_data)
+        st.success(f"{t['success']} {len(df)} Storage Bins!")
+        st.dataframe(df, use_container_width=True)
+        
+        csv = df.to_csv(index=False).encode('utf-8')
+        st.download_button(label=t["download"], data=csv, file_name=f"Mass_Bins_{storage_type}.csv", mime="text/csv")
