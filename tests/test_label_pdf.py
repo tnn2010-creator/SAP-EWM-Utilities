@@ -102,3 +102,34 @@ def test_barcode_ui_warns_on_small_label_and_still_generates(monkeypatch):
     fake_st.warning.assert_called_once()
     fake_st.download_button.assert_called_once()
     fake_st.success.assert_called_once()
+
+
+def test_barcode_ui_shows_error_on_invalid_character(monkeypatch):
+    from unittest.mock import MagicMock
+    from modules import barcode_tool
+
+    fake_st = MagicMock()
+    cols = []
+    for _ in range(7):
+        c = MagicMock()
+        c.__enter__.return_value = c
+        c.__exit__.return_value = False
+        cols.append(c)
+    fake_st.columns.side_effect = [
+        (cols[0], cols[1]),
+        (cols[2], cols[3], cols[4]),
+        (cols[5], cols[6]),
+    ]
+    fake_st.selectbox.return_value = "100 x 50 mm"
+    fake_st.text_input.side_effect = ["Đ1", "A"]
+    fake_st.number_input.side_effect = [1, 1, 1, 1, 1, 1]
+    fake_st.checkbox.return_value = True
+    fake_st.button.side_effect = [False, True]
+    fake_st.spinner.return_value.__enter__.return_value = None
+    fake_st.spinner.return_value.__exit__.return_value = False
+    monkeypatch.setattr(barcode_tool, "st", fake_st)
+
+    barcode_tool.render_barcode_page("English")
+
+    fake_st.error.assert_called_once()
+    fake_st.download_button.assert_not_called()

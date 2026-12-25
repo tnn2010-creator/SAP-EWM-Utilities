@@ -202,16 +202,16 @@ def render_barcode_page(lang):
         if bin_list is None:
             st.stop()
 
-        min_module = min(module_width_mm(b, page_size) for b in bin_list)
-        if min_module < MIN_MODULE_MM:
-            st.warning(
-                t["warn_small_module"].format(
-                    module=min_module, min_mm=MIN_MODULE_MM, size=page_size
-                )
-            )
-
         with st.spinner('Processing barcodes...'):
             try:
+                min_module = min(module_width_mm(b, page_size) for b in bin_list)
+                if min_module < MIN_MODULE_MM:
+                    st.warning(
+                        t["warn_small_module"].format(
+                            module=min_module, min_mm=MIN_MODULE_MM, size=page_size
+                        )
+                    )
+
                 progress_bar = st.progress(0)
                 pdf_bytes = build_label_pdf(bin_list, page_size, progress_bar.progress)
                 pdf_filename = f"Mass_Labels_{storage_type}_{page_size}.pdf"
