@@ -1,9 +1,8 @@
 import streamlit as st
 import barcode
 from barcode.writer import ImageWriter
-from fpdf import FPDF
-import os
 from io import BytesIO
+from modules.label_pdf import LABEL_SIZES, MIN_MODULE_MM, build_label_pdf, module_width_mm
 
 def build_bin_list(storage_type, aisle_prefix, aisle_from, aisle_to,
                    stack_from, stack_to, use_level, level_from, level_to):
@@ -35,7 +34,8 @@ def render_barcode_page(lang):
             "err_level": "Lỗi: Số lượng Tầng không được quá 6 (Đang chọn: {count}).",
             "success": "Tạo thành công mã vạch cho", "download": "⬇️ Tải file PDF ({size})",
             "preview": "👁️ Xem trước nhãn", "preview_title": "Xem trước mã vạch",
-            "preview_success": "Đang xem trước Storage Bin:"
+            "preview_success": "Đang xem trước Storage Bin:",
+            "warn_small_module": "Cảnh báo: Độ rộng vạch nhỏ nhất là {module:.3f} mm (< {min_mm:.2f} mm) trên khổ {size}; nhãn có thể không quét được bằng máy quét thông thường."
         },
         "English": {
             "title": "🏷️ Mass Barcode Label Generator", "desc": "Generate mass location labels (Code128) for SAP EWM (< 18 chars).",
@@ -50,7 +50,8 @@ def render_barcode_page(lang):
             "err_level": "Error: Levels cannot exceed 6 (Current: {count}).",
             "success": "Successfully generated barcodes for", "download": "⬇️ Download PDF ({size})",
             "preview": "👁️ Preview Label", "preview_title": "Barcode preview",
-            "preview_success": "Previewing the first storage bin:"
+            "preview_success": "Previewing the first storage bin:",
+            "warn_small_module": "Warning: Narrowest bar width is {module:.3f} mm (< {min_mm:.2f} mm) on {size}; labels may not scan reliably."
         },
         "Deutsch": {
             "title": "🏷️ Massen-Barcode-Etikettengenerator", "desc": "Massen-Standortetiketten erstellen (< 18 Zeichen).",
@@ -61,7 +62,8 @@ def render_barcode_page(lang):
             "err_aisle": "Fehler: Max 10 Gänge (Aktuell: {count}).", "err_stack": "Fehler: Max 10 Regale (Aktuell: {count}).", "err_level": "Fehler: Max 6 Ebenen (Aktuell: {count}).",
             "success": "Erfolgreich generiert für", "download": "⬇️ PDF herunterladen ({size})",
             "preview": "👁️ Etikettvorschau", "preview_title": "Barcodevorschau",
-            "preview_success": "Vorschau des ersten Lagerplatzes:"
+            "preview_success": "Vorschau des ersten Lagerplatzes:",
+            "warn_small_module": "Warnung: Schmalste Strichbreite ist {module:.3f} mm (< {min_mm:.2f} mm) auf {size}; Etiketten sind möglicherweise nicht lesbar."
         },
         "Français": {
             "title": "🏷️ Générateur d'étiquettes en masse", "desc": "Générer des étiquettes en masse (< 18 caractères).",
@@ -72,7 +74,8 @@ def render_barcode_page(lang):
             "err_aisle": "Erreur : Max 10 allées (Actuel: {count}).", "err_stack": "Erreur : Max 10 piles (Actuel: {count}).", "err_level": "Erreur : Max 6 niveaux (Actuel: {count}).",
             "success": "Généré avec succès pour", "download": "⬇️ Télécharger PDF ({size})",
             "preview": "👁️ Aperçu de l'étiquette", "preview_title": "Aperçu du code-barres",
-            "preview_success": "Aperçu du premier emplacement:"
+            "preview_success": "Aperçu du premier emplacement:",
+            "warn_small_module": "Avertissement : La largeur de barre minimale est de {module:.3f} mm (< {min_mm:.2f} mm) sur {size} ; les étiquettes peuvent ne pas être scannables."
         },
         "Español": {
             "title": "🏷️ Generador Masivo de Etiquetas", "desc": "Generar etiquetas de ubicación en masa (< 18 caracteres).",
@@ -83,7 +86,8 @@ def render_barcode_page(lang):
             "err_aisle": "Error: Máx 10 pasillos (Actual: {count}).", "err_stack": "Error: Máx 10 pilas (Actual: {count}).", "err_level": "Error: Máx 6 niveles (Actual: {count}).",
             "success": "Generado con éxito para", "download": "⬇️ Descargar PDF ({size})",
             "preview": "👁️ Vista previa", "preview_title": "Vista previa del código",
-            "preview_success": "Previsualizando la primera ubicación:"
+            "preview_success": "Previsualizando la primera ubicación:",
+            "warn_small_module": "Advertencia: El ancho mínimo de barra es {module:.3f} mm (< {min_mm:.2f} mm) en {size}; es posible que las etiquetas no se escaneen."
         },
         "日本語": {
             "title": "🏷️ 一括バーコードラベルジェネレーター", "desc": "SAP EWM用の一括ロケーションラベルを生成します（18文字未満）。",
@@ -94,7 +98,8 @@ def render_barcode_page(lang):
             "err_aisle": "エラー: 通路は最大10まで (現在: {count}).", "err_stack": "エラー: スタックは最大10まで (現在: {count}).", "err_level": "エラー: レベルは最大6まで (現在: {count}).",
             "success": "生成成功:", "download": "⬇️ PDFをダウンロード ({size})",
             "preview": "👁️ ラベルをプレビュー", "preview_title": "バーコードプレビュー",
-            "preview_success": "最初の保管ビンをプレビュー:"
+            "preview_success": "最初の保管ビンをプレビュー:",
+            "warn_small_module": "警告: {size} では最小バー幅が {module:.3f} mm (< {min_mm:.2f} mm) のため、ラベルが読み取れない場合があります。"
         }
     }
 
@@ -107,13 +112,7 @@ def render_barcode_page(lang):
     with col_size:
         page_size = st.selectbox(
             t["size"],
-            options=[
-                "100 x 150 mm",
-                "100 x 50 mm",
-                "75 x 50 mm",
-                "50 x 25 mm",
-                "25 x 15 mm",
-            ],
+            options=list(LABEL_SIZES),
             index=1,
         )
     with col_type:
@@ -205,53 +204,19 @@ def render_barcode_page(lang):
 
         with st.spinner('Processing barcodes...'):
             try:
-                label_sizes = {
-                    "100 x 150 mm": (100, 150),
-                    "100 x 50 mm": (100, 50),
-                    "75 x 50 mm": (75, 50),
-                    "50 x 25 mm": (50, 25),
-                    "25 x 15 mm": (25, 15),
-                }
-                label_width, label_height = label_sizes[page_size]
-                pdf = FPDF(orientation='P', format=(label_width, label_height))
-                
-                img_width = max(label_width - 10, 10)
-                
-                Code128 = barcode.get_barcode_class('code128')
-                temp_files = []
+                min_module = min(module_width_mm(b, page_size) for b in bin_list)
+                if min_module < MIN_MODULE_MM:
+                    st.warning(
+                        t["warn_small_module"].format(
+                            module=min_module, min_mm=MIN_MODULE_MM, size=page_size
+                        )
+                    )
 
                 progress_bar = st.progress(0)
-                total_bins = len(bin_list)
-                label_font_size = 8 if label_width <= 25 else (10 if label_width <= 50 else 16)
-
-                for index, bin_code in enumerate(bin_list):
-                    generated_barcode = Code128(bin_code, writer=ImageWriter())
-                    temp_img_path = f"temp_{index}"
-                    generated_barcode.save(temp_img_path)
-                    temp_files.append(f"{temp_img_path}.png")
-                    
-                    pdf.add_page()
-                    pdf.set_font("Arial", 'B', size=label_font_size)
-                    
-                    center_x = (pdf.w - img_width) / 2
-                    
-                    pdf.cell(pdf.w - 20, 10, txt="Storage Bin", ln=True, align='L')
-                    pdf.ln(5)
-                    pdf.image(f"{temp_img_path}.png", x=center_x, y=pdf.get_y(), w=img_width)
-                    
-                    progress_bar.progress((index + 1) / total_bins)
-
+                pdf_bytes = build_label_pdf(bin_list, page_size, progress_bar.progress)
                 pdf_filename = f"Mass_Labels_{storage_type}_{page_size}.pdf"
-                pdf.output(pdf_filename)
-                
-                with open(pdf_filename, "rb") as pdf_file:
-                    pdf_bytes = pdf_file.read()
-                
-                for tmp_file in temp_files:
-                    os.remove(tmp_file)
-                os.remove(pdf_filename)
 
-                st.success(f"{t['success']} **{total_bins}** bins!")
+                st.success(f"{t['success']} **{len(bin_list)}** bins!")
                 st.download_button(
                     label=t["download"].format(size=page_size),
                     data=pdf_bytes,

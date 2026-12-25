@@ -3,3 +3,8 @@ __pycache__/
 *.csv
 *.xlsx
 .venv/
+# tệp tạm, bí mật, bản sao lưu cục bộ
+temp_*.png
+.env
+venv/
+*.b
