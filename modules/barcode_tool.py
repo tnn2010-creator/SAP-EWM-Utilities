@@ -4,6 +4,8 @@ from barcode.writer import ImageWriter
 from io import BytesIO
 from modules.label_pdf import LABEL_SIZES, MIN_MODULE_MM, build_label_pdf, module_width_mm
 
+MAX_FIELD_CHARS = 18
+
 def build_bin_list(storage_type, aisle_prefix, aisle_from, aisle_to,
                    stack_from, stack_to, use_level, level_from, level_to):
     bin_list = []
@@ -28,6 +30,7 @@ def render_barcode_page(lang):
             "stack_from": "Cột từ", "stack_to": "Cột đến", "use_level": "Bật/Tắt Tầng (Bỏ chọn nếu là hàng trệt)",
             "level_from": "Tầng từ", "level_to": "Tầng đến", "btn": "Tạo Hàng Loạt Nhãn PDF", 
             "err_len": "Lỗi: Chiều dài Storage Bin vượt quá 18 ký tự SAP EWM:",
+            "err_field_len": "Lỗi: Trường \"{field}\" vượt quá tối đa {max} ký tự (hiện tại: {count})!",
             "err_logic": "Lỗi: Giá trị 'Từ' không được lớn hơn 'Đến'!",
             "err_aisle": "Lỗi: Số lượng Dãy không được quá 10 (Đang chọn: {count}).",
             "err_stack": "Lỗi: Số lượng Cột không được quá 10 (Đang chọn: {count}).",
@@ -44,6 +47,7 @@ def render_barcode_page(lang):
             "stack_from": "Stack From", "stack_to": "Stack To", "use_level": "Enable Level (Uncheck for floor storage)",
             "level_from": "Level From", "level_to": "Level To", "btn": "Generate Mass PDF Labels", 
             "err_len": "Error: Storage Bin length exceeds 18 SAP EWM characters:",
+            "err_field_len": "Error: Field \"{field}\" exceeds the maximum of {max} characters (current: {count})!",
             "err_logic": "Error: 'From' value cannot be greater than 'To'!",
             "err_aisle": "Error: Aisles cannot exceed 10 (Current: {count}).",
             "err_stack": "Error: Stacks cannot exceed 10 (Current: {count}).",
@@ -59,6 +63,7 @@ def render_barcode_page(lang):
             "stack_from": "Regal von", "stack_to": "Regal bis", "use_level": "Ebene aktivieren",
             "level_from": "Ebene von", "level_to": "Ebene bis", "btn": "Massen-PDF generieren", 
             "err_len": "Fehler: Lagerplatzlänge > 18 Zeichen:", "err_logic": "Fehler: 'Von' darf nicht größer als 'Bis' sein!",
+            "err_field_len": "Fehler: Feld \"{field}\" überschreitet das Maximum von {max} Zeichen (aktuell: {count})!",
             "err_aisle": "Fehler: Max 10 Gänge (Aktuell: {count}).", "err_stack": "Fehler: Max 10 Regale (Aktuell: {count}).", "err_level": "Fehler: Max 6 Ebenen (Aktuell: {count}).",
             "success": "Erfolgreich generiert für", "download": "⬇️ PDF herunterladen ({size})",
             "preview": "👁️ Etikettvorschau", "preview_title": "Barcodevorschau",
@@ -71,6 +76,7 @@ def render_barcode_page(lang):
             "stack_from": "Pile de", "stack_to": "Pile à", "use_level": "Activer le niveau",
             "level_from": "Niveau de", "level_to": "Niveau à", "btn": "Générer PDF", 
             "err_len": "Erreur : Longueur > 18 caractères :", "err_logic": "Erreur : 'De' > 'À' !",
+            "err_field_len": "Erreur : Le champ « {field} » dépasse le maximum de {max} caractères (actuel : {count}) !",
             "err_aisle": "Erreur : Max 10 allées (Actuel: {count}).", "err_stack": "Erreur : Max 10 piles (Actuel: {count}).", "err_level": "Erreur : Max 6 niveaux (Actuel: {count}).",
             "success": "Généré avec succès pour", "download": "⬇️ Télécharger PDF ({size})",
             "preview": "👁️ Aperçu de l'étiquette", "preview_title": "Aperçu du code-barres",
@@ -83,6 +89,7 @@ def render_barcode_page(lang):
             "stack_from": "Pila de", "stack_to": "Pila a", "use_level": "Activar Nivel",
             "level_from": "Nivel de", "level_to": "Nivel a", "btn": "Generar PDF", 
             "err_len": "Error: Longitud > 18 caracteres:", "err_logic": "Error: 'De' > 'A'!",
+            "err_field_len": "Error: El campo \"{field}\" supera el máximo de {max} caracteres (actual: {count})!",
             "err_aisle": "Error: Máx 10 pasillos (Actual: {count}).", "err_stack": "Error: Máx 10 pilas (Actual: {count}).", "err_level": "Error: Máx 6 niveles (Actual: {count}).",
             "success": "Generado con éxito para", "download": "⬇️ Descargar PDF ({size})",
             "preview": "👁️ Vista previa", "preview_title": "Vista previa del código",
@@ -95,6 +102,7 @@ def render_barcode_page(lang):
             "stack_from": "開始スタック", "stack_to": "終了スタック", "use_level": "レベルを有効にする",
             "level_from": "開始レベル", "level_to": "終了レベル", "btn": "PDFを生成", 
             "err_len": "エラー: 長さが18文字を超えています:", "err_logic": "エラー: 開始値が終了値より大きいです！",
+            "err_field_len": "エラー: 項目「{field}」は最大 {max} 文字を超えています (現在: {count})。",
             "err_aisle": "エラー: 通路は最大10まで (現在: {count}).", "err_stack": "エラー: スタックは最大10まで (現在: {count}).", "err_level": "エラー: レベルは最大6まで (現在: {count}).",
             "success": "生成成功:", "download": "⬇️ PDFをダウンロード ({size})",
             "preview": "👁️ ラベルをプレビュー", "preview_title": "バーコードプレビュー",
@@ -116,7 +124,7 @@ def render_barcode_page(lang):
             index=1,
         )
     with col_type:
-        storage_type = st.text_input(t["st_type"], value="FL01")
+        storage_type = st.text_input(t["st_type"], value="FL01", max_chars=MAX_FIELD_CHARS)
 
     st.markdown("---")
     
@@ -124,7 +132,7 @@ def render_barcode_page(lang):
     
     with col1:
         st.subheader("Aisle")
-        aisle_prefix = st.text_input(t["aisle_pre"], value="A")
+        aisle_prefix = st.text_input(t["aisle_pre"], value="A", max_chars=MAX_FIELD_CHARS)
         aisle_from = st.number_input(t["aisle_from"], min_value=1, value=1)
         aisle_to = st.number_input(t["aisle_to"], min_value=1, value=2)
 
@@ -144,6 +152,11 @@ def render_barcode_page(lang):
             level_to = 1
 
     def get_valid_bin_list():
+        for name, value in ((t["st_type"], storage_type), (t["aisle_pre"], aisle_prefix)):
+            if len(value) > MAX_FIELD_CHARS:
+                st.error(t["err_field_len"].format(field=name, max=MAX_FIELD_CHARS, count=len(value)))
+                return None
+
         num_aisles = aisle_to - aisle_from + 1
         num_stacks = stack_to - stack_from + 1
         num_levels = level_to - level_from + 1 if use_level else 1
@@ -167,7 +180,7 @@ def render_barcode_page(lang):
             stack_from, stack_to, use_level, level_from, level_to
         )
 
-        invalid_bins = [b for b in bin_list if len(b) > 18]
+        invalid_bins = [b for b in bin_list if len(b) > MAX_FIELD_CHARS]
         if invalid_bins:
             st.error(f"{t['err_len']} {invalid_bins[0]} (Length: {len(invalid_bins[0])})")
             return None

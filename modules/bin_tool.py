@@ -2,6 +2,7 @@ import streamlit as st
 import pandas as pd
 
 MAX_BINS = 50000
+MAX_FIELD_CHARS = 18
 
 
 def count_bins(aisle_start, aisle_end, stack_count, level_count):
@@ -20,7 +21,8 @@ def render_bin_page(lang):
             "stack_cnt": "Số lượng Cột mỗi dãy", "level_cnt": "Số lượng Tầng mỗi cột",
             "btn": "Tạo Danh Sách Bin", "success": "Đã tạo thành công", "download": "⬇️ Tải file CSV (Upload SAP EWM)",
             "err_range": "Lỗi: Dãy bắt đầu ({start}) không được lớn hơn Dãy kết thúc ({end})!",
-            "err_max_bins": "Lỗi: Số lượng Bin yêu cầu ({count:,}) vượt quá giới hạn tối đa ({limit:,})."
+            "err_max_bins": "Lỗi: Số lượng Bin yêu cầu ({count:,}) vượt quá giới hạn tối đa ({limit:,}).",
+            "err_field_len": "Lỗi: Trường \"{field}\" vượt quá tối đa {max} ký tự (hiện tại: {count})!"
         },
         "English": {
             "title": "Mass Storage Bin Creation", "desc": "Generate a list of Bins based on auto-increment rules, export as CSV for SAP EWM upload.",
@@ -29,7 +31,8 @@ def render_bin_page(lang):
             "stack_cnt": "Stacks per Aisle", "level_cnt": "Levels per Stack",
             "btn": "Generate Bins", "success": "Successfully created", "download": "⬇️ Download CSV (SAP EWM Upload)",
             "err_range": "Error: Start Aisle ({start}) cannot be greater than End Aisle ({end})!",
-            "err_max_bins": "Error: Requested bin count ({count:,}) exceeds maximum limit ({limit:,})."
+            "err_max_bins": "Error: Requested bin count ({count:,}) exceeds maximum limit ({limit:,}).",
+            "err_field_len": "Error: Field \"{field}\" exceeds the maximum of {max} characters (current: {count})!"
         },
         "Deutsch": {
             "title": "Massen-Lagerplatz-Erstellung", "desc": "Generieren Sie eine Liste von Plätzen, Export als CSV für den SAP EWM Upload.",
@@ -38,7 +41,8 @@ def render_bin_page(lang):
             "stack_cnt": "Regale pro Gang", "level_cnt": "Ebenen pro Regal",
             "btn": "Plätze generieren", "success": "Erfolgreich erstellt:", "download": "⬇️ CSV herunterladen (SAP EWM)",
             "err_range": "Fehler: Startgang ({start}) darf nicht größer als Endgang ({end}) sein!",
-            "err_max_bins": "Fehler: Angeforderte Platzanzahl ({count:,}) überschreitet das Maximum ({limit:,})."
+            "err_max_bins": "Fehler: Angeforderte Platzanzahl ({count:,}) überschreitet das Maximum ({limit:,}).",
+            "err_field_len": "Fehler: Feld \"{field}\" überschreitet das Maximum von {max} Zeichen (aktuell: {count})!"
         },
         "Français": {
             "title": "Création de Bacs en Masse", "desc": "Générez une liste de bacs, exportez au format CSV pour le chargement SAP EWM.",
@@ -47,7 +51,8 @@ def render_bin_page(lang):
             "stack_cnt": "Piles par allée", "level_cnt": "Niveaux par pile",
             "btn": "Générer les bacs", "success": "Créé avec succès :", "download": "⬇️ Télécharger CSV (SAP EWM)",
             "err_range": "Erreur : L'allée de début ({start}) ne peut pas être supérieure à l'allée de fin ({end}) !",
-            "err_max_bins": "Erreur : Le nombre de bacs demandé ({count:,}) dépasse la limite maximale ({limit:,})."
+            "err_max_bins": "Erreur : Le nombre de bacs demandé ({count:,}) dépasse la limite maximale ({limit:,}).",
+            "err_field_len": "Erreur : Le champ « {field} » dépasse le maximum de {max} caractères (actuel : {count}) !"
         },
         "Español": {
             "title": "Creación Masiva de Ubicaciones", "desc": "Genere una lista de ubicaciones, exporte a CSV para carga en SAP EWM.",
@@ -56,7 +61,8 @@ def render_bin_page(lang):
             "stack_cnt": "Pilas por Pasillo", "level_cnt": "Niveles por Pila",
             "btn": "Generar Ubicaciones", "success": "Creado con éxito :", "download": "⬇️ Descargar CSV (Carga SAP EWM)",
             "err_range": "Error: El Pasillo Inicial ({start}) no puede ser mayor que el Pasillo Final ({end})!",
-            "err_max_bins": "Error: La cantidad solicitada ({count:,}) supera el límite máximo ({limit:,})."
+            "err_max_bins": "Error: La cantidad solicitada ({count:,}) supera el límite máximo ({limit:,}).",
+            "err_field_len": "Error: El campo \"{field}\" supera el máximo de {max} caracteres (actual: {count})!"
         },
         "日本語": {
             "title": "一括棚番作成", "desc": "自動インクリメントルールに基づいて棚番リストを生成し、SAP EWMアップロード用のCSVとしてエクスポートします。",
@@ -65,7 +71,8 @@ def render_bin_page(lang):
             "stack_cnt": "通路あたりのスタック数", "level_cnt": "スタックあたりのレベル数",
             "btn": "棚番を生成", "success": "正常に作成されました:", "download": "⬇️ CSVをダウンロード (SAP EWM アップロード)",
             "err_range": "エラー: 開始通路 ({start}) は終了通路 ({end}) より大きくできません！",
-            "err_max_bins": "エラー: 要求された棚番数 ({count:,}) が上限 ({limit:,}) を超えています。"
+            "err_max_bins": "エラー: 要求された棚番数 ({count:,}) が上限 ({limit:,}) を超えています。",
+            "err_field_len": "エラー: 項目「{field}」は最大 {max} 文字を超えています (現在: {count})。"
         }
     }
 
@@ -77,13 +84,13 @@ def render_bin_page(lang):
     col1, col2, col3 = st.columns(3)
     
     with col1:
-        storage_type = st.text_input(t["st_type"], value="Y011", key="bin_st")
-        storage_section = st.text_input(t["st_sec"], value="FAST", key="bin_sec")
-        bin_type = st.text_input(t["bin_type"], value="E1", key="bin_type")
+        storage_type = st.text_input(t["st_type"], value="Y011", key="bin_st", max_chars=MAX_FIELD_CHARS)
+        storage_section = st.text_input(t["st_sec"], value="FAST", key="bin_sec", max_chars=MAX_FIELD_CHARS)
+        bin_type = st.text_input(t["bin_type"], value="E1", key="bin_type", max_chars=MAX_FIELD_CHARS)
         
     with col2:
         # Đã thêm key bắt đầu bằng chữ 'bin_' để phân biệt với tab Barcode
-        aisle_prefix = st.text_input(t["aisle_pre"], value="A", key="bin_aisle_pre")
+        aisle_prefix = st.text_input(t["aisle_pre"], value="A", key="bin_aisle_pre", max_chars=MAX_FIELD_CHARS)
         aisle_start = st.number_input(t["aisle_start"], min_value=1, value=1, key="bin_aisle_start")
         aisle_end = st.number_input(t["aisle_end"], min_value=1, value=3, key="bin_aisle_end")
 
@@ -93,6 +100,14 @@ def render_bin_page(lang):
         level_count = st.number_input(t["level_cnt"], min_value=1, value=5, key="bin_level_cnt")
 
     if st.button(t["btn"], type="primary", key="btn_generate_bins"):
+        for field_label, value in (
+            (t["st_type"], storage_type), (t["st_sec"], storage_section),
+            (t["bin_type"], bin_type), (t["aisle_pre"], aisle_prefix),
+        ):
+            if len(value) > MAX_FIELD_CHARS:
+                st.error(t["err_field_len"].format(field=field_label, max=MAX_FIELD_CHARS, count=len(value)))
+                return
+
         if aisle_start > aisle_end:
             st.error(t["err_range"].format(start=aisle_start, end=aisle_end))
             return
