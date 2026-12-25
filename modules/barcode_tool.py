@@ -2,7 +2,7 @@ import streamlit as st
 import barcode
 from barcode.writer import ImageWriter
 from io import BytesIO
-from modules.label_pdf import LABEL_SIZES, build_label_pdf
+from modules.label_pdf import LABEL_SIZES, MIN_MODULE_MM, build_label_pdf, module_width_mm
 
 def build_bin_list(storage_type, aisle_prefix, aisle_from, aisle_to,
                    stack_from, stack_to, use_level, level_from, level_to):
@@ -34,7 +34,8 @@ def render_barcode_page(lang):
             "err_level": "Lỗi: Số lượng Tầng không được quá 6 (Đang chọn: {count}).",
             "success": "Tạo thành công mã vạch cho", "download": "⬇️ Tải file PDF ({size})",
             "preview": "👁️ Xem trước nhãn", "preview_title": "Xem trước mã vạch",
-            "preview_success": "Đang xem trước Storage Bin:"
+            "preview_success": "Đang xem trước Storage Bin:",
+            "warn_small_module": "Cảnh báo: Độ rộng vạch nhỏ nhất là {module:.3f} mm (< {min_mm:.2f} mm) trên khổ {size}; nhãn có thể không quét được bằng máy quét thông thường."
         },
         "English": {
             "title": "🏷️ Mass Barcode Label Generator", "desc": "Generate mass location labels (Code128) for SAP EWM (< 18 chars).",
@@ -49,7 +50,8 @@ def render_barcode_page(lang):
             "err_level": "Error: Levels cannot exceed 6 (Current: {count}).",
             "success": "Successfully generated barcodes for", "download": "⬇️ Download PDF ({size})",
             "preview": "👁️ Preview Label", "preview_title": "Barcode preview",
-            "preview_success": "Previewing the first storage bin:"
+            "preview_success": "Previewing the first storage bin:",
+            "warn_small_module": "Warning: Narrowest bar width is {module:.3f} mm (< {min_mm:.2f} mm) on {size}; labels may not scan reliably."
         },
         "Deutsch": {
             "title": "🏷️ Massen-Barcode-Etikettengenerator", "desc": "Massen-Standortetiketten erstellen (< 18 Zeichen).",
@@ -60,7 +62,8 @@ def render_barcode_page(lang):
             "err_aisle": "Fehler: Max 10 Gänge (Aktuell: {count}).", "err_stack": "Fehler: Max 10 Regale (Aktuell: {count}).", "err_level": "Fehler: Max 6 Ebenen (Aktuell: {count}).",
             "success": "Erfolgreich generiert für", "download": "⬇️ PDF herunterladen ({size})",
             "preview": "👁️ Etikettvorschau", "preview_title": "Barcodevorschau",
-            "preview_success": "Vorschau des ersten Lagerplatzes:"
+            "preview_success": "Vorschau des ersten Lagerplatzes:",
+            "warn_small_module": "Warnung: Schmalste Strichbreite ist {module:.3f} mm (< {min_mm:.2f} mm) auf {size}; Etiketten sind möglicherweise nicht lesbar."
         },
         "Français": {
             "title": "🏷️ Générateur d'étiquettes en masse", "desc": "Générer des étiquettes en masse (< 18 caractères).",
@@ -71,7 +74,8 @@ def render_barcode_page(lang):
             "err_aisle": "Erreur : Max 10 allées (Actuel: {count}).", "err_stack": "Erreur : Max 10 piles (Actuel: {count}).", "err_level": "Erreur : Max 6 niveaux (Actuel: {count}).",
             "success": "Généré avec succès pour", "download": "⬇️ Télécharger PDF ({size})",
             "preview": "👁️ Aperçu de l'étiquette", "preview_title": "Aperçu du code-barres",
-            "preview_success": "Aperçu du premier emplacement:"
+            "preview_success": "Aperçu du premier emplacement:",
+            "warn_small_module": "Avertissement : La largeur de barre minimale est de {module:.3f} mm (< {min_mm:.2f} mm) sur {size} ; les étiquettes peuvent ne pas être scannables."
         },
         "Español": {
             "title": "🏷️ Generador Masivo de Etiquetas", "desc": "Generar etiquetas de ubicación en masa (< 18 caracteres).",
@@ -82,7 +86,8 @@ def render_barcode_page(lang):
             "err_aisle": "Error: Máx 10 pasillos (Actual: {count}).", "err_stack": "Error: Máx 10 pilas (Actual: {count}).", "err_level": "Error: Máx 6 niveles (Actual: {count}).",
             "success": "Generado con éxito para", "download": "⬇️ Descargar PDF ({size})",
             "preview": "👁️ Vista previa", "preview_title": "Vista previa del código",
-            "preview_success": "Previsualizando la primera ubicación:"
+            "preview_success": "Previsualizando la primera ubicación:",
+            "warn_small_module": "Advertencia: El ancho mínimo de barra es {module:.3f} mm (< {min_mm:.2f} mm) en {size}; es posible que las etiquetas no se escaneen."
         },
         "日本語": {
             "title": "🏷️ 一括バーコードラベルジェネレーター", "desc": "SAP EWM用の一括ロケーションラベルを生成します（18文字未満）。",
@@ -93,7 +98,8 @@ def render_barcode_page(lang):
             "err_aisle": "エラー: 通路は最大10まで (現在: {count}).", "err_stack": "エラー: スタックは最大10まで (現在: {count}).", "err_level": "エラー: レベルは最大6まで (現在: {count}).",
             "success": "生成成功:", "download": "⬇️ PDFをダウンロード ({size})",
             "preview": "👁️ ラベルをプレビュー", "preview_title": "バーコードプレビュー",
-            "preview_success": "最初の保管ビンをプレビュー:"
+            "preview_success": "最初の保管ビンをプレビュー:",
+            "warn_small_module": "警告: {size} では最小バー幅が {module:.3f} mm (< {min_mm:.2f} mm) のため、ラベルが読み取れない場合があります。"
         }
     }
 
@@ -195,6 +201,14 @@ def render_barcode_page(lang):
         bin_list = get_valid_bin_list()
         if bin_list is None:
             st.stop()
+
+        min_module = min(module_width_mm(b, page_size) for b in bin_list)
+        if min_module < MIN_MODULE_MM:
+            st.warning(
+                t["warn_small_module"].format(
+                    module=min_module, min_mm=MIN_MODULE_MM, size=page_size
+                )
+            )
 
         with st.spinner('Processing barcodes...'):
             try:

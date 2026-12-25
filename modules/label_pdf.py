@@ -18,7 +18,23 @@ TITLE_MAX_MM = 10
 TEXT_RATIO = 0.14  # dòng mã bin dưới vạch
 TEXT_MAX_MM = 8
 QUIET_MODULES = 10  # vùng trắng hai bên, chuẩn Code128
+MIN_QUIET_MM = 2.0  # vùng trắng tối thiểu mỗi bên (mm)
+MIN_MODULE_MM = 0.25  # độ rộng module tối thiểu để quét ổn định
 MM_TO_PT = 72 / 25.4
+
+
+def _module_width_for_bits(page_w, n_bits):
+    return min(
+        page_w / (n_bits + 2 * QUIET_MODULES),
+        (page_w - 2 * MIN_QUIET_MM) / n_bits,
+    )
+
+
+def module_width_mm(code, page_size):
+    """Trả về độ rộng một module (mm) cho mã bin và khổ tem."""
+    bits = barcode.get_barcode_class("code128")(code).build()[0]
+    page_w = LABEL_SIZES[page_size][0]
+    return _module_width_for_bits(page_w, len(bits))
 
 
 def _fit_text(pdf, text, max_w, max_h):
@@ -32,13 +48,15 @@ def _fit_text(pdf, text, max_w, max_h):
 def _draw_bars(pdf, code, y, height):
     """Vẽ vạch dạng vector: rộng hết khổ tem, sắc nét khi in."""
     bits = barcode.get_barcode_class("code128")(code).build()[0]
-    module = pdf.w / (len(bits) + 2 * QUIET_MODULES)
+    n_bits = len(bits)
+    module = _module_width_for_bits(pdf.w, n_bits)
+    quiet_mm = (pdf.w - n_bits * module) / 2
     pdf.set_fill_color(0)
     start = 0
-    for index in range(1, len(bits) + 1):
-        if index == len(bits) or bits[index] != bits[start]:
+    for index in range(1, n_bits + 1):
+        if index == n_bits or bits[index] != bits[start]:
             if bits[start] == "1":
-                x = (QUIET_MODULES + start) * module
+                x = quiet_mm + start * module
                 pdf.rect(x, y, (index - start) * module, height, style="F")
             start = index
 
